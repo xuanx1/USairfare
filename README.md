@@ -1,6 +1,6 @@
 # Domestic Airfare within the U.S
 
-A [visualization](https://xuanx1.github.io/USairfaretranstats/us_airfare_interactive_map_clean.html) of US domestic air fares from the Bureau of Transportation Statistics (BTS) between 1993 - 2025, mapped across the top 100 busiest airports and top 200 busiest airlinks in the United States.
+A [visualization](https://xuanx1.github.io/USairfare/us_airfare_interactive_map_clean.html) of US domestic air fares from the Bureau of Transportation Statistics (BTS) between 1993 - 2025, mapped across the top 100 busiest airports and top 200 busiest airlinks in the United States.
 
 **Features**:
 - **Interactive Map**: Leaflet.js-based map with gradient contours around US boundaries
