@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Domestic Air Fare in the U.S</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <!-- Gotham Font -->
+    <link href="https://fonts.cdnfonts.com/css/gotham" rel="stylesheet">
+    
+    <style>
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        #map { height: 100vh; width: 100%; }
+        
+        .arrow-icon {
+            background: transparent !important;
+            border: none !important;
+            cursor: pointer;
+            opacity: 0.9;
+        }
+        
+        .arrow-icon:hover {
+            opacity: 1;
+        }
+        
+        .legend {
+            position: fixed; bottom: 20px; left: 20px; width: 280px; 
+            background-color: white; border: 2px solid grey; z-index: 9999; 
+            font-size: 12px; padding: 10px;
+            font-family: 'Gotham', sans-serif;
+        }
+        
+        .legend h3 {
+            font-family: 'Gotham', sans-serif;
+            font-weight: 900;
+            font-size: 24px;
+            line-height: 1.2;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 0;
+        }
+        
+        .legend .title-container {
+            margin-bottom: 15px;
+        }
+        
+        .legend .second-line {
+            display: flex;
+            align-items: center;
+            margin-top: 5px;
+        }
+        
+        .legend .title-text {
+            font-family: 'Gotham', sans-serif;
+            font-weight: 900;
+            font-size: 24px;
+            line-height: 1.2;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-right: 10px;
+        }
+        
+        .legend .subtitle {
+            font-family: 'Gotham', sans-serif;
+            font-size: 5px;
+            color: #313131;
+            letter-spacing: 0.3px;
+            line-height: 1.3;
+            margin: 0;
+        }
+        
+        .legend h4 {
+            font-family: 'Gotham', sans-serif;
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 4.5px;
+            color: #333;
+            margin: 10px 0 5px 0;
+        }
+        
+        .title {
+            position: fixed; top: 20px; right: 20px;
+            background: white; padding: 15px 20px; border-radius: 8px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2); z-index: 1000;
+        }
+        
+        .title h3 {
+            margin: 0;
+            font-size: 20px;
+            font-family: 'Gotham', sans-serif;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .title p {
+            margin: 5px 0 0 0;
+            font-family: 'Gotham', sans-serif;
+            font-size: 11px;
+            color: #666;
+            letter-spacing: 0.5px;
+        }
+        
+        .loading-container {
+            position: fixed; top: 20px; left: 20px; 
+            background: white; padding: 10px; border: 2px solid grey;
+            z-index: 10000;
+            width: 280px;
+            font-family: 'Gotham', sans-serif;
+        }
+        
+        .loading-text {
+            font-size: 12px; color: #333; margin-bottom: 8px;
+            font-weight: 500;
+            font-family: 'Gotham', sans-serif;
+        }
+        
+        .progress-bar {
+            width: 100%; height: 8px; background: #e0e0e0;
+            border: 1px solid grey; overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%; background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%; transition: width 0.3s ease;
+        }
+        
+        .loading-details {
+            font-size: 11px; color: #666; margin-top: 6px;
+            font-family: 'Gotham', sans-serif;
+        }
+        
+        /* Remove Leaflet's default tooltip styling to prevent double backgrounds */
+        .leaflet-tooltip {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        
+        .leaflet-tooltip:before,
+        .leaflet-tooltip:after {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingBar" class="loading-container">
+        <div class="loading-text">Loading Bureau of Transportation Statistics...</div>
+        <div class="progress-bar">
+            <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div id="loadingDetails" class="loading-details">Initializing...</div>
+    </div>
+
+    <div id="map"></div>
+    
+    <div class="legend">
+        <div class="title-container">
+            <h3>DOMESTIC FLIGHTS</h3>
+            <div class="second-line">
+                <div class="title-text">IN THE U.S</div>
+                <div class="subtitle">
+                    Air Fares<br>Passenger Volumes<br>Airport Competitiveness Index
+                </div>
+            </div>
+        </div>
+        
+        <h4>AIR FARE TIERS</h4>
+        <p><span style="font-size:16px; color:#FF4444">●</span> Premium > $400<br>
+           <span style="font-size:16px; color:#FFB366">●</span> Standard $250 - $400<br>
+           <span style="font-size:16px; color:#44AA44">●</span> Budget < $250</p>
+           
+        <p><span style="font-size:14px; color:#667eea">●</span> The Greater the Circle's Radius, the Greater the Passenger Volume.<br><br>
+           <span style="font-size:14px; color:#667eea">━</span> The Thicker the Line, the Greater the Traffic</p>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Loading progress tracker
+        const loadingProgress = {
+            progress: 0,
+            updateProgress: function(percent, message) {
+                this.progress = percent;
+                const progressFill = document.getElementById('progressFill');
+                const loadingDetails = document.getElementById('loadingDetails');
+                if (progressFill) progressFill.style.width = percent + '%';
+                if (loadingDetails) loadingDetails.textContent = message;
+                console.log(`📊 Loading: ${percent}% - ${message}`);
+            },
+            complete: function() {
+                const loadingBar = document.getElementById('loadingBar');
+                if (loadingBar) {
+                    setTimeout(() => {
+                        loadingBar.style.opacity = '0';
+                        loadingBar.style.transition = 'opacity 0.5s ease';
+                        setTimeout(() => loadingBar.remove(), 500);
+                    }, 500);
+                }
+                console.log('✅ All data loaded successfully!');
+            }
+        };
+        
+        // Initialize map (without zoom controls, centered on US, min zoom 5)
+        const map = L.map('map', { 
+            zoomControl: false,
+            minZoom: 5
+        }).setView([39.8283, -98.5795], 5);
+        
+        // Add tile layer
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 20,
+            minZoom: 5
+        }).addTo(map);
+
+        // Store contour polygons for zoom-based opacity control
+        let contourPolygons = [];
+        
+        // Purple gradient for contours (dark to light, inner to outer)
+        const purpleToBlackShades = ['#3344ae', '#4455c2', '#5566d6', '#667eea'];
+        
+        // Offset distances in degrees (reduced spacing for closer contours)
+        const offsetDistances = [0.2, 0.4, 0.6, 0.8];
+        
+        // Function to create proper offset contours (perpendicular distance buffering)
+        function createOffsetContour(coords, distance) {
+            const offsetCoords = [];
+            
+            for (let i = 0; i < coords.length; i++) {
+                const prevIndex = (i - 1 + coords.length) % coords.length;
+                const nextIndex = (i + 1) % coords.length;
+                
+                const prev = coords[prevIndex];
+                const curr = coords[i];
+                const next = coords[nextIndex];
+                
+                // Calculate vectors from current point
+                const v1 = [curr[0] - prev[0], curr[1] - prev[1]];
+                const v2 = [next[0] - curr[0], next[1] - curr[1]];
+                
+                // Normalize vectors
+                const len1 = Math.sqrt(v1[0] * v1[0] + v1[1] * v1[1]);
+                const len2 = Math.sqrt(v2[0] * v2[0] + v2[1] * v2[1]);
+                
+                if (len1 > 0) {
+                    v1[0] /= len1;
+                    v1[1] /= len1;
+                }
+                if (len2 > 0) {
+                    v2[0] /= len2;
+                    v2[1] /= len2;
+                }
+                
+                // Calculate perpendicular vectors (rotate 90 degrees)
+                const perp1 = [-v1[1], v1[0]];
+                const perp2 = [-v2[1], v2[0]];
+                
+                // Average the perpendicular vectors for the normal at this point
+                let normal = [(perp1[0] + perp2[0]) / 2, (perp1[1] + perp2[1]) / 2];
+                const normalLen = Math.sqrt(normal[0] * normal[0] + normal[1] * normal[1]);
+                
+                if (normalLen > 0) {
+                    normal[0] /= normalLen;
+                    normal[1] /= normalLen;
+                }
+                
+                // Apply distance offset in the normal direction (negative for outward)
+                offsetCoords.push([
+                    curr[1] - normal[1] * distance,  // lat (negative for outward)
+                    curr[0] - normal[0] * distance   // lng (negative for outward)
+                ]);
+            }
+            
+            return offsetCoords;
+        }
+        
+        // Load and display US outline from GeoJSON with contours
+        fetch('us_nation_20m.geojson')
+            .then(response => response.json())
+            .then(data => {
+                // Add main US outline
+                L.geoJSON(data, {
+                    style: {
+                        color: '#667eea',
+                        weight: 3,
+                        opacity: 0.8,
+                        fill: false
+                    }
+                }).addTo(map);
+                
+                // Extract coordinates from GeoJSON for contour creation
+                const features = data.features || [data];
+                features.forEach(feature => {
+                    if (feature.geometry && feature.geometry.type === 'Polygon') {
+                        const coords = feature.geometry.coordinates[0];
+                        
+                        // Create 4 offset contour rings (from inner to outer)
+                        contourPolygons = []; // Clear any existing references
+                        for (let i = 0; i < 4; i++) {
+                            const bufferedCoords = createOffsetContour(coords, offsetDistances[i]);
+                            
+                            // Gradient: inner contour strongest (darkest, thickest), outer weakest (lightest, thinnest)
+                            const baseOpacity = 1.0 - (i * 0.2); // 1.0, 0.8, 0.6, 0.4
+                            const lineWeight = 4 - i; // 4, 3, 2, 1
+                            
+                            // Apply initial fade based on current zoom level
+                            const currentZoom = map.getZoom();
+                            const fadeOpacity = currentZoom > 3 ? Math.max(0.1, 1 - ((currentZoom - 3) * 0.3)) : 1;
+                            const initialOpacity = baseOpacity * fadeOpacity;
+                            
+                            const contourPolygon = L.polygon(bufferedCoords, {
+                                fillColor: 'transparent',
+                                fillOpacity: 0,
+                                weight: lineWeight,
+                                opacity: initialOpacity,
+                                color: purpleToBlackShades[i]
+                            }).addTo(map);
+                            
+                            // Store reference for zoom-based opacity control
+                            contourPolygons.push(contourPolygon);
+                        }
+                    } else if (feature.geometry && feature.geometry.type === 'MultiPolygon') {
+                        // Handle MultiPolygon (US has Alaska, Hawaii, etc.)
+                        feature.geometry.coordinates.forEach(polygon => {
+                            const coords = polygon[0];
+                            
+                            for (let i = 0; i < 4; i++) {
+                                const bufferedCoords = createOffsetContour(coords, offsetDistances[i]);
+                                
+                                const baseOpacity = 1.0 - (i * 0.2); // 1.0, 0.8, 0.6, 0.4
+                                const lineWeight = 4 - i; // 4, 3, 2, 1
+                                const currentZoom = map.getZoom();
+                                const fadeOpacity = currentZoom > 3 ? Math.max(0.1, 1 - ((currentZoom - 3) * 0.3)) : 1;
+                                const initialOpacity = baseOpacity * fadeOpacity;
+                                
+                                const contourPolygon = L.polygon(bufferedCoords, {
+                                    fillColor: 'transparent',
+                                    fillOpacity: 0,
+                                    weight: lineWeight,
+                                    opacity: initialOpacity,
+                                    color: purpleToBlackShades[i]
+                                }).addTo(map);
+                                
+                                contourPolygons.push(contourPolygon);
+                            }
+                        });
+                    }
+                });
+                
+                console.log('✅ US outline and contours loaded');
+            })
+            .catch(error => console.error('❌ Error loading US outline:', error));
+        
+        // Add zoom event handler to fade contours when zooming in
+        map.on('zoomend', function() {
+            const currentZoom = map.getZoom();
+            const fadeOpacity = currentZoom > 3 ? Math.max(0.1, 1 - ((currentZoom - 3) * 0.3)) : 1;
+            
+            contourPolygons.forEach((polygon, index) => {
+                const contourIndex = index % 4;
+                const baseOpacity = 1.0 - (contourIndex * 0.2); // Maintain gradient: 1.0, 0.8, 0.6, 0.4
+                polygon.setStyle({ opacity: baseOpacity * fadeOpacity });
+            });
+        });
+
+        // Chart.js tooltip creation
+        function createChartTooltip(airportName, passengers, segment, airport) {
+            // Use real T-100 passenger data if available
+            let data;
+            if (airport && airport.passengerYears && airport.passengerYears.length > 0) {
+                // Real T-100 data available - filter to 2024 and earlier
+                const passengerYears = airport.passengerYears.filter((y, i) => parseInt(y) <= 2024);
+                const passengerCounts = airport.passengerCounts.filter((c, i) => parseInt(airport.passengerYears[i]) <= 2024);
+                
+                // Calculate growth rates
+                const growth = passengerCounts.map((count, i) => {
+                    if (i === 0) return 0;
+                    return ((count - passengerCounts[i-1]) / passengerCounts[i-1] * 100);
+                });
+                
+                data = {
+                    years: passengerYears,
+                    passengers: passengerCounts,
+                    growth: growth,
+                    marketShare: passengerCounts.map(() => 0), // Not calculated yet
+                    isHub: passengers > 10000000,
+                    anomalies: ['2009', '2020', '2021']
+                };
+                
+                console.log(`Using real T-100 data for ${airportName}: ${passengerYears.length} years`);
+            } else {
+                // Fallback: minimal placeholder data (should not be used if T-100 loaded properly)
+                data = {
+                    years: ['1993', '1997', '2001', '2005', '2009', '2013', '2017', '2021', '2024'],
+                    passengers: [500000, 750000, 900000, 1200000, 1000000, 1400000, 1800000, 1500000, passengers],
+                    growth: [0, 5.2, 3.8, 8.1, -5.2, 7.1, 4.3, -8.9, 15.2],
+                    marketShare: [2.1, 3.2, 3.8, 4.5, 4.0, 4.8, 5.2, 4.7, 5.5],
+                    isHub: passengers > 1000000,
+                    anomalies: ['2009', '2020']
+                };
+                
+                console.warn(`⚠️ No T-100 data available for ${airportName}, using fallback placeholder`);
+            }
+            
+            const canvasId = 'chart_' + Math.random().toString(36).substr(2, 9);
+            const fareCanvasId = 'fare_chart_' + Math.random().toString(36).substr(2, 9);
+            const currentPassengers = data.passengers[data.passengers.length - 1];
+            const latestGrowth = data.growth[data.growth.length - 1];
+            const totalGrowth = ((currentPassengers - data.passengers[0]) / data.passengers[0] * 100).toFixed(1);
+            
+            // Prepare fare data if available - filter to 2024 and earlier
+            const hasFareData = airport && airport.fareYears && airport.fareYears.length > 0;
+            const fareData = hasFareData ? (() => {
+                // Filter to only include quarters up to Q4 2024
+                const filteredIndices = airport.fareYears
+                    .map((qy, i) => ({ qy, i }))
+                    .filter(item => {
+                        const year = parseInt(item.qy.match(/\d{4}/)?.[0] || '9999');
+                        return year <= 2024;
+                    });
+                
+                const filteredYears = filteredIndices.map(item => airport.fareYears[item.i]);
+                const filteredNominal = filteredIndices.map(item => airport.nominalFares[item.i]);
+                const filteredAdjusted = filteredIndices.map(item => airport.adjustedFares[item.i]);
+                
+                return {
+                    years: filteredYears,
+                    nominalFares: filteredNominal,
+                    adjustedFares: filteredAdjusted,
+                    currentNominal: filteredNominal[filteredNominal.length - 1],
+                    currentAdjusted: filteredAdjusted[filteredAdjusted.length - 1],
+                    fareChange: ((filteredNominal[filteredNominal.length - 1] - filteredNominal[0]) / filteredNominal[0] * 100).toFixed(1),
+                    realChange: ((filteredAdjusted[filteredAdjusted.length - 1] - filteredAdjusted[0]) / filteredAdjusted[0] * 100).toFixed(1)
+                };
+            })() : null;
+            
+            window.pendingChartData = { canvasId, fareCanvasId, data, airportName, fareData };
+            
+            return `
+                <div style="font-family: 'Gotham', sans-serif; width: 480px; border: 2px solid grey; background: white; padding: 12px;">
+                    <h3 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; line-height: 1.1; background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">${airportName}</h3>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                        <div style="text-align: center; background: linear-gradient(135deg, #e6f3ff, #cce7ff); padding: 8px; border: 1px solid #b3d9ff;">
+                            <div style="font-size: 16px; font-weight: bold; color: #1e40af;">${currentPassengers.toLocaleString()}</div>
+                            <div style="font-size: 9px; color: #555; font-weight: 500;">Passengers 2024</div>
+                        </div>
+                        <div style="text-align: center; background: linear-gradient(135deg, #fff0e6, #ffe6cc); padding: 8px; border: 1px solid #ffcc99;">
+                            <div style="font-size: 16px; font-weight: bold; color: #cc6600;">+${totalGrowth}%</div>
+                            <div style="font-size: 9px; color: #555; font-weight: 500;">Growth 1993-2024</div>
+                        </div>
+                        <div style="text-align: center; background: linear-gradient(135deg, #e8f5e9, #d4edda); padding: 8px; border: 1px solid #a8d5ba;">
+                            <div style="font-size: 16px; font-weight: bold; color: #2e7d32;">${airport.competitivenessIndex || 'N/A'}</div>
+                            <div style="font-size: 9px; color: #555; font-weight: 500;">Competitive Index</div>
+                        </div>
+                    </div>
+                    <div style="height: 160px; margin-bottom: 24px;">
+                        <h4 style="font-weight: 700; font-size: 10px; letter-spacing: 3px; color: #333; margin: 8px 0 4px 0;">
+                            PASSENGER VOLUME
+                        </h4>
+                        <canvas id="${canvasId}" width="450" height="140"></canvas>
+                    </div>
+                    
+                    ${hasFareData ? `
+                    <div style="background: #FFF9E6; padding: 10px; border-left: 3px solid #FFB300; margin-bottom: 10px;">
+                        <h4 style="font-weight: 700; font-size: 10px; letter-spacing: 3px; color: #333; margin: 0 0 8px 0;">HISTORIC AIR FARES</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                            <div style="background: white; padding: 6px; border: 1px solid #ddd;">
+                                <div style="font-size: 9px; color: #666;">Nominal</div>
+                                <div style="font-size: 15px; font-weight: bold; color: #FF9800;">$${Math.round(fareData.currentNominal)}</div>
+                                <div style="font-size: 8px; color: #888;">${fareData.fareChange > 0 ? '+' : ''}${fareData.fareChange}% since '93</div>
+                            </div>
+                            <div style="background: white; padding: 6px; border: 1px solid #ddd;">
+                                <div style="font-size: 9px; color: #666;">Adjusted (2025$)</div>
+                                <div style="font-size: 15px; font-weight: bold; color: #4CAF50;">$${Math.round(fareData.currentAdjusted)}</div>
+                                <div style="font-size: 8px; color: #888;">${fareData.realChange > 0 ? '+' : ''}${fareData.realChange}% real</div>
+                            </div>
+                        </div>
+                        <div style="height: 160px;">
+                            <canvas id="${fareCanvasId}" width="450" height="140"></canvas>
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    <!-- Competitiveness Index Explanation -->
+                    <div style="font-size: 9px; color: #999; line-height: 1.3; font-style: italic; margin-top: 8px;">
+                        <strong style="color: #667eea;">Competitive Index</strong>: Weightage - Passenger Volume (40%), Fare Affordability (30%), Growth (30%).
+                    </div>
+                </div>`;
+        }
+        
+        function renderPendingChart() {
+            if (window.pendingChartData && typeof Chart !== 'undefined') {
+                const { canvasId, fareCanvasId, data, airportName, fareData } = window.pendingChartData;
+                const canvas = document.getElementById(canvasId);
+                
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: data.years,
+                            datasets: [{
+                                label: `${airportName} Passengers`,
+                                data: data.passengers,
+                                borderColor: '#667eea',
+                                backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                borderWidth: 2.5,
+                                fill: false,
+                                tension: 0.4,
+                                pointRadius: 1,
+                                pointHoverRadius: 3
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        title: function(context) {
+                                            return `${airportName} - ${context[0].label}`;
+                                        },
+                                        label: function(context) {
+                                            const passengers = context.parsed.y;
+                                            const growthData = data.growth[context.dataIndex];
+                                            const marketData = data.marketShare[context.dataIndex];
+                                            return [
+                                                `Passengers: ${passengers.toLocaleString()}`,
+                                                `Growth: ${growthData > 0 ? '+' : ''}${growthData.toFixed(1)}%`,
+                                                `Market Share: ${marketData.toFixed(1)}%`
+                                            ];
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    display: true,
+                                    ticks: {
+                                        maxTicksLimit: 12,
+                                        font: { size: 9 },
+                                        autoSkip: true
+                                    }
+                                },
+                                y: {
+                                    display: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            if (value >= 1000000) {
+                                                return (value / 1000000).toFixed(1) + 'M';
+                                            } else if (value >= 1000) {
+                                                return (value / 1000).toFixed(0) + 'K';
+                                            }
+                                            return value.toLocaleString();
+                                        },
+                                        font: { size: 10 }
+                                    }
+                                }
+                            },
+                            interaction: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        }
+                    });
+                    
+                    console.log('📊 Passenger chart rendered for', airportName);
+                    
+                    // Render fare chart if data available
+                    console.log('Checking fareData:', fareData);
+                    if (fareData && fareData.years && fareData.years.length > 0) {
+                        console.log('Fare data available with', fareData.years.length, 'quarters');
+                        const fareCanvas = document.getElementById(fareCanvasId);
+                        console.log('Fare canvas found:', fareCanvas);
+                        if (fareCanvas) {
+                            const fareCtx = fareCanvas.getContext('2d');
+                            
+                            new Chart(fareCtx, {
+                                type: 'line',
+                                data: {
+                                    labels: fareData.years,
+                                    datasets: [
+                                        {
+                                            label: 'Nominal Fare',
+                                            data: fareData.nominalFares,
+                                            borderColor: '#667eea',
+                                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                            borderWidth: 2.5,
+                                            fill: false,
+                                            tension: 0.4,
+                                            pointRadius: 1,
+                                            pointHoverRadius: 3
+                                        },
+                                        {
+                                            label: 'Inflation-Adjusted (2025$)',
+                                            data: fareData.adjustedFares,
+                                            borderColor: '#764ba2',
+                                            backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                                            borderWidth: 2.5,
+                                            fill: false,
+                                            tension: 0.4,
+                                            pointRadius: 1,
+                                            pointHoverRadius: 3
+                                        }
+                                    ]
+                                },
+                                options: {
+                                    responsive: true,
+                                    maintainAspectRatio: false,
+                                    plugins: {
+                                        legend: { 
+                                            display: true,
+                                            position: 'top',
+                                            labels: {
+                                                usePointStyle: true,
+                                                pointStyle: 'line',
+                                                boxWidth: 20,
+                                                boxHeight: 2,
+                                                font: { size: 10 },
+                                                padding: 8
+                                            }
+                                        },
+                                        tooltip: {
+                                            mode: 'index',
+                                            intersect: false,
+                                            callbacks: {
+                                                label: function(context) {
+                                                    return context.dataset.label + ': $' + Math.round(context.parsed.y);
+                                                }
+                                            }
+                                        }
+                                    },
+                                    scales: {
+                                        x: {
+                                            display: true,
+                                            ticks: {
+                                                maxTicksLimit: 12,
+                                                font: { size: 9 },
+                                                autoSkip: true,
+                                                callback: function(value, index, ticks) {
+                                                    const label = this.getLabelForValue(value);
+                                                    // Extract year from Q# YYYY format
+                                                    const match = label.match(/\d{4}/);
+                                                    return match ? match[0] : label;
+                                                }
+                                            }
+                                        },
+                                        y: {
+                                            display: true,
+                                            title: { display: true, text: 'Fare ($)', font: { size: 11 } },
+                                            ticks: {
+                                                callback: function(value) {
+                                                    return '$' + value.toLocaleString();
+                                                },
+                                                font: { size: 10 }
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                            console.log('💰 Fare chart rendered with', fareData.years.length, 'quarters of data');
+                        }
+                    }
+                    
+                    window.pendingChartData = null;
+                }
+            }
+            
+            console.log('📊 Chart.js line charts rendered successfully');
+        }
+        
+        // Derive route data using T-100 passenger data + airport fare data (1993-2024)
+        function generateRouteData(from, to, currentPassengers) {
+            const years = [];
+            const passengers = [];
+            const growth = [];
+            const nominalFares = [];
+            const adjustedFares = [];
+            
+            // Find origin and destination airports in our loaded data
+            const originAirport = airports.find(a => a.code === from);
+            const destAirport = airports.find(a => a.code === to);
+            
+            // Calculate distance between airports (Haversine formula)
+            const calculateDistance = (lat1, lon1, lat2, lon2) => {
+                const R = 3959; // Earth's radius in miles
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                         Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                         Math.sin(dLon/2) * Math.sin(dLon/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                return R * c;
+            };
+            
+            let distance = 1000; // Default distance
+            if (originAirport && destAirport) {
+                distance = calculateDistance(originAirport.lat, originAirport.lng, destAirport.lat, destAirport.lng);
+            }
+            
+            // Distance factor for route pricing (longer routes = higher fares)
+            const distanceFactor = Math.sqrt(distance / 1000); // Normalize around 1000 miles
+            
+            // Get REAL route passenger data from global t100RouteData if available
+            const routeKey = from < to ? `${from}-${to}` : `${to}-${from}`;
+            const realRouteData = window.t100RouteData?.get(routeKey);
+            
+            // Build year-by-year data
+            for (let year = 1993; year <= 2024; year++) {
+                years.push(year.toString());
+                const yearIndex = year - 1993;
+                
+                // Use REAL T-100 route passenger data if available
+                let yearPassengers;
+                if (realRouteData && realRouteData.yearlyPassengers && realRouteData.yearlyPassengers[year]) {
+                    yearPassengers = realRouteData.yearlyPassengers[year];
+                } else {
+                    // Fallback: estimate based on current passengers with growth modeling
+                    const basePassengers = currentPassengers * 0.4;
+                    yearPassengers = basePassengers;
+                    if (year >= 1993 && year < 2001) yearPassengers *= (1 + 0.08 * (year - 1993));
+                    else if (year >= 2001 && year < 2003) yearPassengers *= 0.9;
+                    else if (year >= 2003 && year < 2008) yearPassengers *= (1 + 0.12 * (year - 2003));
+                    else if (year >= 2008 && year < 2010) yearPassengers *= 0.85;
+                    else if (year >= 2010 && year < 2020) yearPassengers *= (1 + 0.06 * (year - 2010));
+                    else if (year === 2020) yearPassengers *= 0.35;
+                    else if (year === 2021) yearPassengers *= 0.55;
+                    else if (year >= 2022) yearPassengers *= (1 + 0.25 * (year - 2021));
+                }
+                
+                passengers.push(Math.round(yearPassengers));
+                
+                if (yearIndex > 0) {
+                    const growthRate = ((passengers[yearIndex] - passengers[yearIndex-1]) / passengers[yearIndex-1] * 100);
+                    growth.push(parseFloat(growthRate.toFixed(1)));
+                } else {
+                    growth.push(0);
+                }
+                
+                // REAL FARE DATA: Find actual airport fares for this year
+                let originFare = null, destFare = null;
+                
+                // Search for quarterly data matching this year
+                if (originAirport && originAirport.fareYears) {
+                    const originYearData = originAirport.fareYears
+                        .map((qy, i) => ({ qy, nominalFare: originAirport.nominalFares[i], adjustedFare: originAirport.adjustedFares[i] }))
+                        .filter(item => item.qy.includes(year.toString()));
+                    
+                    if (originYearData.length > 0) {
+                        // Average all quarters for this year
+                        originFare = {
+                            nominal: originYearData.reduce((sum, d) => sum + d.nominalFare, 0) / originYearData.length,
+                            adjusted: originYearData.reduce((sum, d) => sum + d.adjustedFare, 0) / originYearData.length
+                        };
+                    }
+                }
+                
+                if (destAirport && destAirport.fareYears) {
+                    const destYearData = destAirport.fareYears
+                        .map((qy, i) => ({ qy, nominalFare: destAirport.nominalFares[i], adjustedFare: destAirport.adjustedFares[i] }))
+                        .filter(item => item.qy.includes(year.toString()));
+                    
+                    if (destYearData.length > 0) {
+                        destFare = {
+                            nominal: destYearData.reduce((sum, d) => sum + d.nominalFare, 0) / destYearData.length,
+                            adjusted: destYearData.reduce((sum, d) => sum + d.adjustedFare, 0) / destYearData.length
+                        };
+                    }
+                }
+                
+                // Derive route fare from origin/destination airport fares
+                let routeNominalFare, routeAdjustedFare;
+                
+                if (originFare && destFare) {
+                    // Use average of origin and destination fares, adjusted by distance
+                    routeNominalFare = Math.round(((originFare.nominal + destFare.nominal) / 2) * distanceFactor);
+                    routeAdjustedFare = Math.round(((originFare.adjusted + destFare.adjusted) / 2) * distanceFactor);
+                } else if (originFare) {
+                    routeNominalFare = Math.round(originFare.nominal * distanceFactor);
+                    routeAdjustedFare = Math.round(originFare.adjusted * distanceFactor);
+                } else if (destFare) {
+                    routeNominalFare = Math.round(destFare.nominal * distanceFactor);
+                    routeAdjustedFare = Math.round(destFare.adjusted * distanceFactor);
+                } else {
+                    // Fallback: use typical fare for the distance
+                    routeNominalFare = Math.round(150 + (distance * 0.12));
+                    routeAdjustedFare = Math.round(routeNominalFare * 1.1);
+                }
+                
+                nominalFares.push(routeNominalFare);
+                adjustedFares.push(routeAdjustedFare);
+            }
+            
+            // Log data source status
+            const hasRealPassengers = realRouteData && realRouteData.yearlyPassengers;
+            const dataSource = hasRealPassengers ? 'REAL T-100 route passengers + REAL airport fares' : 'ESTIMATED passengers + REAL airport fares';
+            console.log(`✈️ Route ${from}-${to}: ${distance.toFixed(0)} miles, ${dataSource}`);
+            
+            return {
+                from: from,
+                to: to,
+                years: years,
+                passengers: passengers,
+                growth: growth,
+                nominalFares: nominalFares,
+                adjustedFares: adjustedFares,
+                anomalies: ['2001', '2009', '2020'],
+                distance: Math.round(distance),
+                isRealPassengerData: hasRealPassengers
+            };
+        }
+        
+        // Create route tooltip with Chart.js line chart
+        function createRouteChartTooltip(latlng, routeData, routeName) {
+            if (window.routeTooltipDiv) {
+                document.body.removeChild(window.routeTooltipDiv);
+            }
+            
+            const passengersCanvasId = 'route_passengers_' + Math.random().toString(36).substr(2, 9);
+            const faresCanvasId = 'route_fares_' + Math.random().toString(36).substr(2, 9);
+            const currentPassengers = routeData.passengers[routeData.passengers.length - 1];
+            const currentNominalFare = routeData.nominalFares[routeData.nominalFares.length - 1];
+            const currentAdjustedFare = routeData.adjustedFares[routeData.adjustedFares.length - 1];
+            const latestGrowth = routeData.growth[routeData.growth.length - 1];
+            const totalGrowth = ((currentPassengers - routeData.passengers[0]) / routeData.passengers[0] * 100).toFixed(1);
+            const nominalChange = ((currentNominalFare - routeData.nominalFares[0]) / routeData.nominalFares[0] * 100).toFixed(1);
+            const adjustedChange = ((currentAdjustedFare - routeData.adjustedFares[0]) / routeData.adjustedFares[0] * 100).toFixed(1);
+            
+            const tooltipHTML = `
+                <div style="font-family: 'Gotham', sans-serif; width: 480px; background: white; border: 2px solid grey; padding: 12px;">
+                    <h3 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; line-height: 1.1; background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">${routeName}</h3>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+                        <div style="background: #E3F2FD; padding: 6px; border: 1px solid #b3d9ff;">
+                            <div style="font-size: 9px; color: #1976D2;">Passengers</div>
+                            <div style="font-size: 14px; font-weight: bold; color: #0D47A1;">${currentPassengers.toLocaleString()}</div>
+                        </div>
+                        <div style="background: #FFF3E0; padding: 6px; border: 1px solid #ffcc99;">
+                            <div style="font-size: 9px; color: #E65100;">Nominal</div>
+                            <div style="font-size: 14px; font-weight: bold; color: #E65100;">$${currentNominalFare}</div>
+                            <div style="font-size: 8px; color: #666;">${nominalChange > 0 ? '+' : ''}${nominalChange}%</div>
+                        </div>
+                        <div style="background: #E8F5E9; padding: 6px; border: 1px solid #a8d5ba;">
+                            <div style="font-size: 9px; color: #2E7D32;">Adjusted</div>
+                            <div style="font-size: 14px; font-weight: bold; color: #1B5E20;">$${currentAdjustedFare}</div>
+                            <div style="font-size: 8px; color: #666;">${adjustedChange > 0 ? '+' : ''}${adjustedChange}%</div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-bottom: 10px;">
+                        <h4 style="font-weight: 700; font-size: 10px; letter-spacing: 3px; color: #333; margin: 8px 0 4px 0;">
+                            PASSENGER TRENDS
+                            ${routeData.isRealPassengerData ? 
+                                '<span style="background: #4CAF50; color: white; font-size: 8px; padding: 1px 4px; margin-left: 6px; font-weight: normal;">T-100</span>' : 
+                                '<span style="background: #FF9800; color: white; font-size: 8px; padding: 1px 4px; margin-left: 6px; font-weight: normal;">EST</span>'}
+                        </h4>
+                        <div style="height: 120px; position: relative; background: #f8f9fa; border: 1px solid grey; padding: 4px;">
+                            <canvas id="${passengersCanvasId}"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 style="font-weight: 700; font-size: 10px; letter-spacing: 3px; color: #333; margin: 8px 0 4px 0;">FARE COMPARISON</h4>
+                        <div style="height: 120px; position: relative; background: #f8f9fa; border: 1px solid grey; padding: 4px;">
+                            <canvas id="${faresCanvasId}"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #E0E0E0; font-size: 9px; color: #666;">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>📈 Growth: <strong>${totalGrowth}%</strong></span>
+                            <span>🛫 <strong>${routeData.from} → ${routeData.to}</strong> ${routeData.distance ? `(${routeData.distance}mi)` : ''}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const tooltipDiv = document.createElement('div');
+            tooltipDiv.innerHTML = tooltipHTML;
+            tooltipDiv.style.position = 'absolute';
+            tooltipDiv.style.zIndex = '10000';
+            tooltipDiv.style.pointerEvents = 'none';
+            
+            document.body.appendChild(tooltipDiv);
+            window.routeTooltipDiv = tooltipDiv;
+            
+            // Get tooltip dimensions after adding to DOM
+            const tooltipRect = tooltipDiv.getBoundingClientRect();
+            const tooltipWidth = tooltipRect.width || 560;
+            const tooltipHeight = tooltipRect.height || 400;
+            
+            const point = map.latLngToContainerPoint(latlng);
+            
+            // Calculate viewport boundaries
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            
+            // Default position: right of cursor, centered vertically
+            let left = point.x + 20;
+            let top = point.y - (tooltipHeight / 2);
+            
+            // Check right boundary - if tooltip extends beyond viewport, place on left
+            if (left + tooltipWidth > viewportWidth - 20) {
+                left = point.x - tooltipWidth - 20;
+            }
+            
+            // Check left boundary - ensure minimum 10px margin
+            if (left < 10) {
+                left = 10;
+            }
+            
+            // Check bottom boundary
+            if (top + tooltipHeight > viewportHeight - 20) {
+                top = viewportHeight - tooltipHeight - 20;
+            }
+            
+            // Check top boundary
+            if (top < 10) {
+                top = 10;
+            }
+            
+            tooltipDiv.style.left = left + 'px';
+            tooltipDiv.style.top = top + 'px';
+            
+            // Render Chart.js - Passengers Chart
+            setTimeout(() => {
+                const passengersCanvas = document.getElementById(passengersCanvasId);
+                if (passengersCanvas) {
+                    const ctx1 = passengersCanvas.getContext('2d');
+                    new Chart(ctx1, {
+                        type: 'line',
+                        data: {
+                            labels: routeData.years,
+                            datasets: [{
+                                label: 'Passengers',
+                                data: routeData.passengers,
+                                borderColor: '#667eea',
+                                backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                                borderWidth: 2.5,
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 1,
+                                pointHoverRadius: 3
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            return 'Passengers: ' + context.parsed.y.toLocaleString();
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    display: true,
+                                    ticks: {
+                                        maxTicksLimit: 8,
+                                        font: { size: 9 }
+                                    }
+                                },
+                                y: {
+                                    display: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M';
+                                            else if (value >= 1000) return (value / 1000).toFixed(0) + 'K';
+                                            return value.toLocaleString();
+                                        },
+                                        font: { size: 9 }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+                
+                // Render Chart.js - Fares Chart
+                const faresCanvas = document.getElementById(faresCanvasId);
+                if (faresCanvas) {
+                    const ctx2 = faresCanvas.getContext('2d');
+                    new Chart(ctx2, {
+                        type: 'line',
+                        data: {
+                            labels: routeData.years,
+                            datasets: [
+                                {
+                                    label: 'Nominal Fare',
+                                    data: routeData.nominalFares,
+                                    borderColor: '#667eea',
+                                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                    borderWidth: 2.5,
+                                    fill: false,
+                                    tension: 0.4,
+                                    pointRadius: 1,
+                                    pointHoverRadius: 3
+                                },
+                                {
+                                    label: 'Inflation-Adjusted (2025$)',
+                                    data: routeData.adjustedFares,
+                                    borderColor: '#764ba2',
+                                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                                    borderWidth: 2.5,
+                                    fill: false,
+                                    tension: 0.4,
+                                    pointRadius: 1,
+                                    pointHoverRadius: 3
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { 
+                                    display: true,
+                                    position: 'top',
+                                    labels: {
+                                        usePointStyle: true,
+                                        pointStyle: 'line',
+                                        boxWidth: 20,
+                                        boxHeight: 2,
+                                        font: { size: 9 },
+                                        padding: 6
+                                    }
+                                },
+                                tooltip: {
+                                    mode: 'index',
+                                    intersect: false,
+                                    callbacks: {
+                                        label: function(context) {
+                                            let label = context.dataset.label || '';
+                                            if (label) label += ': ';
+                                            label += '$' + context.parsed.y.toLocaleString();
+                                            return label;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    display: true,
+                                    ticks: {
+                                        maxTicksLimit: 8,
+                                        font: { size: 9 },
+                                        callback: function(value, index, ticks) {
+                                            const label = this.getLabelForValue(value);
+                                            // Extract year from Q# YYYY format
+                                            const match = label.match(/\d{4}/);
+                                            return match ? match[0] : label;
+                                        }
+                                    }
+                                },
+                                y: {
+                                    display: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            return '$' + value.toLocaleString();
+                                        },
+                                        font: { size: 9 }
+                                    }
+                                }
+                            },
+                            interaction: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        }
+                    });
+                }
+                
+                console.log('📊 Route charts rendered for', routeName);
+            }, 100);
+        }
+
+        // Airport coordinates database - comprehensive mapping of all BTS airports
+        const airportCoordinates = {
+            'ATL': { city: 'Atlanta', lat: 33.6407, lng: -84.4277 },
+            'LAX': { city: 'Los Angeles', lat: 34.0522, lng: -118.2437 },
+            'ORD': { city: 'Chicago-O\'Hare', lat: 41.9742, lng: -87.9073 },
+            'DFW': { city: 'Dallas-DFW', lat: 32.8968, lng: -97.0380 },
+            'DEN': { city: 'Denver', lat: 39.8561, lng: -104.6737 },
+            'JFK': { city: 'New York-JFK', lat: 40.6413, lng: -73.7781 },
+            'SFO': { city: 'San Francisco', lat: 37.6213, lng: -122.3790 },
+            'SEA': { city: 'Seattle', lat: 47.4502, lng: -122.3088 },
+            'LAS': { city: 'Las Vegas', lat: 36.0840, lng: -115.1537 },
+            'PHX': { city: 'Phoenix', lat: 33.4342, lng: -112.0080 },
+            'IAH': { city: 'Houston-Intercontinental', lat: 29.9902, lng: -95.3368 },
+            'MCO': { city: 'Orlando', lat: 28.4312, lng: -81.3081 },
+            'EWR': { city: 'Newark', lat: 40.6895, lng: -74.1745 },
+            'CLT': { city: 'Charlotte', lat: 35.2144, lng: -80.9473 },
+            'MIA': { city: 'Miami', lat: 25.7959, lng: -80.2870 },
+            'BOS': { city: 'Boston', lat: 42.3656, lng: -71.0096 },
+            'MSP': { city: 'Minneapolis', lat: 44.8848, lng: -93.2223 },
+            'DTW': { city: 'Detroit', lat: 42.2162, lng: -83.3554 },
+            'PHL': { city: 'Philadelphia', lat: 39.8744, lng: -75.2424 },
+            'LGA': { city: 'New York-La Guardia', lat: 40.7769, lng: -73.8740 },
+            'DCA': { city: 'Washington-Reagan National', lat: 38.8512, lng: -77.0402 },
+            'BWI': { city: 'Baltimore', lat: 39.1774, lng: -76.6684 },
+            'SAN': { city: 'San Diego', lat: 32.7338, lng: -117.1933 },
+            'TPA': { city: 'Tampa', lat: 27.9755, lng: -82.5332 },
+            'PDX': { city: 'Portland', lat: 45.5898, lng: -122.5951 },
+            'SLC': { city: 'Salt Lake City', lat: 40.7899, lng: -111.9791 },
+            'HNL': { city: 'Honolulu', lat: 21.3187, lng: -157.9225 },
+            'AUS': { city: 'Austin', lat: 30.1945, lng: -97.6699 },
+            'MDW': { city: 'Chicago-Midway', lat: 41.7868, lng: -87.7522 },
+            'BNA': { city: 'Nashville', lat: 36.1245, lng: -86.6782 },
+            'IAD': { city: 'Washington-Dulles', lat: 38.9531, lng: -77.4565 },
+            'FLL': { city: 'Fort Lauderdale', lat: 26.0742, lng: -80.1506 },
+            'RDU': { city: 'Raleigh/Durham', lat: 35.8801, lng: -78.7880 },
+            'DAL': { city: 'Dallas-Love Field', lat: 32.8470, lng: -96.8517 },
+            'SAT': { city: 'San Antonio', lat: 29.5337, lng: -98.4698 },
+            'SMF': { city: 'Sacramento', lat: 38.6954, lng: -121.5908 },
+            'HOU': { city: 'Houston-Hobby', lat: 29.6454, lng: -95.2789 },
+            'OAK': { city: 'Oakland', lat: 37.7126, lng: -122.2197 },
+            'SJC': { city: 'San Jose', lat: 37.3639, lng: -121.9289 },
+            'MCI': { city: 'Kansas City', lat: 39.2976, lng: -94.7139 },
+            'IND': { city: 'Indianapolis', lat: 39.7173, lng: -86.2944 },
+            'CLE': { city: 'Cleveland', lat: 41.4117, lng: -81.8498 },
+            'CVG': { city: 'Cincinnati', lat: 39.0488, lng: -84.6678 },
+            'PIT': { city: 'Pittsburgh', lat: 40.4915, lng: -80.2329 },
+            'MSY': { city: 'New Orleans', lat: 29.9902, lng: -90.2580 },
+            'STL': { city: 'St. Louis', lat: 38.7487, lng: -90.3700 },
+            'RSW': { city: 'Fort Myers', lat: 26.5362, lng: -81.7552 },
+            'SNA': { city: 'Santa Ana', lat: 33.6762, lng: -117.8681 },
+            'BDL': { city: 'Hartford', lat: 41.9389, lng: -72.6832 },
+            'SJU': { city: 'San Juan', lat: 18.4394, lng: -66.0018 },
+            'CMH': { city: 'Columbus', lat: 39.9980, lng: -82.8919 },
+            'PBI': { city: 'West Palm Beach', lat: 26.6832, lng: -80.0956 },
+            'ONT': { city: 'Ontario', lat: 34.0560, lng: -117.6012 },
+            'JAX': { city: 'Jacksonville', lat: 30.4941, lng: -81.6879 },
+            'BUR': { city: 'Burbank', lat: 34.2007, lng: -118.3587 },
+            'MKE': { city: 'Milwaukee', lat: 42.9477, lng: -87.8966 },
+            'BUF': { city: 'Buffalo', lat: 42.9405, lng: -78.7322 },
+            'RIC': { city: 'Richmond', lat: 37.5052, lng: -77.3197 },
+            'CHS': { city: 'Charleston', lat: 32.8986, lng: -80.0405 },
+            'OMA': { city: 'Omaha', lat: 41.3032, lng: -95.8941 },
+            'BOI': { city: 'Boise', lat: 43.5644, lng: -116.2228 },
+            'ORF': { city: 'Norfolk', lat: 36.8946, lng: -76.2012 },
+            'MEM': { city: 'Memphis', lat: 35.0424, lng: -89.9767 },
+            'ABQ': { city: 'Albuquerque', lat: 35.0402, lng: -106.6091 },
+            'PVD': { city: 'Providence', lat: 41.7240, lng: -71.4281 },
+            'GRR': { city: 'Grand Rapids', lat: 42.8808, lng: -85.5228 },
+            'SDF': { city: 'Louisville', lat: 38.1744, lng: -85.7360 },
+            'OKC': { city: 'Oklahoma City', lat: 35.3931, lng: -97.6007 },
+            'ELP': { city: 'El Paso', lat: 31.8072, lng: -106.3778 },
+            'ANC': { city: 'Anchorage', lat: 61.1743, lng: -149.9963 },
+            'GEG': { city: 'Spokane', lat: 47.6199, lng: -117.5339 },
+            'OGG': { city: 'Kahului', lat: 20.8986, lng: -156.4304 },
+            'RNO': { city: 'Reno', lat: 39.4991, lng: -119.7681 },
+            'LGB': { city: 'Long Beach', lat: 33.8177, lng: -118.1516 },
+            'TUS': { city: 'Tucson', lat: 32.1161, lng: -110.9410 },
+            'SYR': { city: 'Syracuse', lat: 43.1112, lng: -76.1063 },
+            'DSM': { city: 'Des Moines', lat: 41.5340, lng: -93.6631 },
+            'ALB': { city: 'Albany', lat: 42.7483, lng: -73.8017 },
+            'TUL': { city: 'Tulsa', lat: 36.1984, lng: -95.8881 },
+            'BHM': { city: 'Birmingham', lat: 33.5629, lng: -86.7535 },
+            'SRQ': { city: 'Sarasota', lat: 27.3954, lng: -82.5544 },
+            'HPN': { city: 'White Plains', lat: 41.0670, lng: -73.7076 },
+            'SAV': { city: 'Savannah', lat: 32.1276, lng: -81.2021 },
+            'ROC': { city: 'Rochester', lat: 43.1189, lng: -77.6724 },
+            'TYS': { city: 'Knoxville', lat: 35.8110, lng: -83.9940 },
+            'KOA': { city: 'Kona', lat: 19.7388, lng: -156.0456 },
+            'GSP': { city: 'Greer', lat: 34.8957, lng: -82.2189 },
+            'PNS': { city: 'Pensacola', lat: 30.4734, lng: -87.1866 },
+            'COS': { city: 'Colorado Springs', lat: 38.8058, lng: -104.7008 },
+            'MYR': { city: 'Myrtle Beach', lat: 33.6797, lng: -78.9283 },
+            'MSN': { city: 'Madison', lat: 43.1399, lng: -89.3375 },
+            'LIH': { city: 'Lihue', lat: 21.9760, lng: -159.3390 },
+            'FAT': { city: 'Fresno', lat: 36.7762, lng: -119.7181 },
+            'PWM': { city: 'Portland', lat: 43.6462, lng: -70.3093 },
+            'LIT': { city: 'Little Rock', lat: 34.7294, lng: -92.2243 },
+            'BZN': { city: 'Bozeman', lat: 45.7769, lng: -111.1603 },
+            'AVL': { city: 'Asheville', lat: 35.4362, lng: -82.5418 },
+            'PSP': { city: 'Palm Springs', lat: 33.8297, lng: -116.5067 },
+            'GSO': { city: 'Greensboro', lat: 36.0978, lng: -79.9373 },
+            'ICT': { city: 'Wichita', lat: 37.6499, lng: -97.4331 }
+        };
+        
+        // Airport data - will be dynamically populated from CSV
+        let airports = [];
+
+        // Flight routes data
+        let routes = [];
+        
+        // Simple CSV parser that handles quoted fields
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+        
+        // Load T-100 passenger data by airport and year (optimized)
+        async function loadT100PassengerData() {
+            const passengerDataByAirport = new Map();
+            
+            loadingProgress.updateProgress(10, 'Loading Passenger Data...');
+            console.log('📊 Loading optimized T-100 passenger CSV...');
+            
+            try {
+                const response = await fetch('t100_airport_passengers_optimized.csv');
+                if (!response.ok) {
+                    console.warn('⚠️  Optimized T-100 data not found, using sample data from fare CSV');
+                    return new Map();
+                }
+                
+                const csvText = await response.text();
+                const lines = csvText.split('\n');
+                
+                // Parse header - optimized format: Airport,Year,Passengers
+                const headers = parseCSVLine(lines[0]);
+                console.log('Optimized T-100 Headers:', headers);
+                
+                const airportIdx = headers.indexOf('Airport');
+                const yearIdx = headers.indexOf('Year');
+                const passengerIdx = headers.indexOf('Passengers');
+                
+                if (airportIdx === -1 || yearIdx === -1 || passengerIdx === -1) {
+                    console.error('❌ Required columns not found in optimized T-100 data');
+                    return new Map();
+                }
+                
+                // Parse data rows
+                let rowsProcessed = 0;
+                let rowsSkipped = 0;
+                
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const values = parseCSVLine(line);
+                    if (values.length < headers.length) {
+                        rowsSkipped++;
+                        continue;
+                    }
+                    
+                    const airport = values[airportIdx]?.trim();
+                    const year = parseInt(values[yearIdx]);
+                    const passengers = parseFloat(values[passengerIdx]);
+                    
+                    if (!airport || isNaN(year) || isNaN(passengers)) {
+                        rowsSkipped++;
+                        continue;
+                    }
+                    
+                    rowsProcessed++;
+                    
+                    // Initialize airport data
+                    if (!passengerDataByAirport.has(airport)) {
+                        passengerDataByAirport.set(airport, {
+                            years: [],
+                            passengers: [],
+                            totalPassengers: 0
+                        });
+                    }
+                    
+                    const data = passengerDataByAirport.get(airport);
+                    data.years.push(year);
+                    data.passengers.push(passengers);
+                    
+                    // Update total passengers (use latest for now, will be recalculated)
+                    if (passengers > data.totalPassengers) {
+                        data.totalPassengers = passengers;
+                    }
+                }
+                
+                // Sort by year for each airport
+                for (let [airport, data] of passengerDataByAirport.entries()) {
+                    const sorted = data.years
+                        .map((year, i) => ({ year, passengers: data.passengers[i] }))
+                        .sort((a, b) => a.year - b.year);
+                    
+                    data.years = sorted.map(s => s.year);
+                    data.passengers = sorted.map(s => s.passengers);
+                    
+                    // Use the most recent year (2024) for totalPassengers
+                    data.totalPassengers = sorted[sorted.length - 1].passengers;
+                }
+                
+                loadingProgress.updateProgress(30, `Loaded ${passengerDataByAirport.size} airports from T-100`);
+                console.log('✅ Loaded T-100 passenger data for', passengerDataByAirport.size, 'airports');
+                console.log(`📊 Processed ${rowsProcessed} rows, skipped ${rowsSkipped} rows`);
+                console.log('Sample airport codes:', Array.from(passengerDataByAirport.keys()).slice(0, 10));
+                return passengerDataByAirport;
+                
+            } catch (error) {
+                console.error('❌ Error loading T-100 data:', error);
+                return new Map();
+            }
+        }
+        
+        // Load real airport and fare data from CSV
+        async function loadRealAirportData() {
+            const airportDataByCity = new Map();
+            
+            loadingProgress.updateProgress(35, 'Loading Statistics...');
+            console.log('📊 Loading BTS CSV...');
+            
+            try {
+                // Load the combined CSV file (top 100 airports)
+                const response = await fetch('combined_airfare_data_long.csv');
+                if (!response.ok) {
+                    throw new Error('Failed to load CSV: ' + response.statusText);
+                }
+                
+                const csvText = await response.text();
+                const lines = csvText.split('\n');
+                
+                // Parse header
+                const headers = lines[0].split(',').map(h => h.trim());
+                const quarterIdx = headers.indexOf('Quarter');
+                const yearIdx = headers.indexOf('Year');
+                const quarterYearIdx = headers.indexOf('QuarterYear');
+                const cityIdx = headers.indexOf('City');
+                const codeIdx = headers.indexOf('Code');
+                const nominalIdx = headers.indexOf('NominalFare');
+                const adjustedIdx = headers.indexOf('AdjustedFare');
+                const passengersIdx = headers.indexOf('Passengers');
+                
+                console.log('CSV Headers:', headers);
+                console.log('Column indices:', { cityIdx, codeIdx, nominalIdx, adjustedIdx, passengersIdx });
+                
+                // Parse data rows
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const values = line.split(',');
+                    if (values.length < headers.length) continue;
+                    
+                    const quarter = values[quarterIdx];
+                    const year = values[yearIdx];
+                    const quarterYear = values[quarterYearIdx];
+                    const city = values[cityIdx];
+                    const code = values[codeIdx];
+                    const nominalFare = parseFloat(values[nominalIdx]);
+                    const adjustedFare = parseFloat(values[adjustedIdx]);
+                    const passengers = parseFloat(values[passengersIdx]);
+                    
+                    if (!city || isNaN(nominalFare)) continue;
+                    
+                    // Use city name as key
+                    const cityKey = city.trim();
+                    
+                    if (!airportDataByCity.has(cityKey)) {
+                        airportDataByCity.set(cityKey, {
+                            city: city,
+                            code: code,
+                            totalPassengers: passengers,
+                            fareYears: [],
+                            nominalFares: [],
+                            adjustedFares: [],
+                            passengers: []
+                        });
+                    }
+                    
+                    const data = airportDataByCity.get(cityKey);
+                    data.fareYears.push(quarterYear);
+                    data.nominalFares.push(nominalFare);
+                    data.adjustedFares.push(adjustedFare);
+                    data.passengers.push(passengers);
+                    
+                    if (passengers > data.totalPassengers) {
+                        data.totalPassengers = passengers;
+                    }
+                }
+                
+                loadingProgress.updateProgress(50, `Loaded fare data for ${airportDataByCity.size} airports`);
+                console.log('✅ Loaded complete fare history for', airportDataByCity.size, 'airports');
+                return airportDataByCity;
+                
+            } catch (error) {
+                console.error('❌ Error loading Excel data:', error);
+                return new Map();
+            }
+        }
+        
+        // Load REAL flight routes from optimized T-100 CSV data
+        async function loadFlightRoutes() {
+            const routeData = new Map(); // Key: "ORIGIN-DEST", Value: { from, to, passengers, yearlyPassengers }
+            
+            loadingProgress.updateProgress(55, 'Loading flight routes...');
+            console.log('📊 Loading flight routes from optimized T-100...');
+            
+            try {
+                const response = await fetch('t100_route_totals_optimized.csv');
+                if (!response.ok) {
+                    console.warn('⚠️ Optimized T-100 route data not found, using fallback routes');
+                    return loadFallbackRoutes();
+                }
+                
+                const csvText = await response.text();
+                const lines = csvText.split('\n');
+                
+                // Parse header - optimized format: Origin,Destination,TotalPassengers
+                const headers = parseCSVLine(lines[0]);
+                console.log('Optimized Route Headers:', headers);
+                
+                const originIdx = headers.indexOf('Origin');
+                const destIdx = headers.indexOf('Destination');
+                const totalPassengerIdx = headers.indexOf('TotalPassengers');
+                
+                if (originIdx === -1 || destIdx === -1 || totalPassengerIdx === -1) {
+                    console.error('❌ Required columns not found in optimized route data');
+                    return loadFallbackRoutes();
+                }
+                
+                // Parse data rows - optimized data already aggregated
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    
+                    const values = parseCSVLine(line);
+                    if (values.length < headers.length) continue;
+                    
+                    const origin = values[originIdx]?.trim();
+                    const dest = values[destIdx]?.trim();
+                    const totalPassengers = parseFloat(values[totalPassengerIdx]);
+                    
+                    if (!origin || !dest || isNaN(totalPassengers)) continue;
+                    
+                    // Only include routes where both airports are in our coordinate database
+                    if (!airportCoordinates[origin] || !airportCoordinates[dest]) continue;
+                    
+                    // Create route key (always origin-dest in alphabetical order to avoid duplicates)
+                    const routeKey = origin < dest ? `${origin}-${dest}` : `${dest}-${origin}`;
+                    
+                    if (!routeData.has(routeKey)) {
+                        routeData.set(routeKey, { 
+                            from: origin, 
+                            to: dest, 
+                            passengers: totalPassengers,
+                            yearlyPassengers: {} // Will be populated from yearly data if available
+                        });
+                    } else {
+                        // If route already exists, add to total
+                        const route = routeData.get(routeKey);
+                        route.passengers += totalPassengers;
+                    }
+                }
+                
+                // Load detailed yearly data if available
+                try {
+                    const yearlyResponse = await fetch('t100_route_yearly_optimized.csv');
+                    if (yearlyResponse.ok) {
+                        const yearlyText = await yearlyResponse.text();
+                        const yearlyLines = yearlyText.split('\n');
+                        const yearlyHeaders = parseCSVLine(yearlyLines[0]);
+                        
+                        const yOriginIdx = yearlyHeaders.indexOf('Origin');
+                        const yDestIdx = yearlyHeaders.indexOf('Destination');
+                        const yYearIdx = yearlyHeaders.indexOf('Year');
+                        const yPassengerIdx = yearlyHeaders.indexOf('Passengers');
+                        
+                        if (yOriginIdx !== -1 && yDestIdx !== -1 && yYearIdx !== -1 && yPassengerIdx !== -1) {
+                            for (let i = 1; i < yearlyLines.length; i++) {
+                                const line = yearlyLines[i].trim();
+                                if (!line) continue;
+                                
+                                const values = parseCSVLine(line);
+                                const origin = values[yOriginIdx]?.trim();
+                                const dest = values[yDestIdx]?.trim();
+                                const year = parseInt(values[yYearIdx]);
+                                const passengers = parseFloat(values[yPassengerIdx]);
+                                
+                                if (!origin || !dest || isNaN(year) || isNaN(passengers)) continue;
+                                
+                                const routeKey = origin < dest ? `${origin}-${dest}` : `${dest}-${origin}`;
+                                if (routeData.has(routeKey)) {
+                                    const route = routeData.get(routeKey);
+                                    if (!route.yearlyPassengers[year]) {
+                                        route.yearlyPassengers[year] = 0;
+                                    }
+                                    route.yearlyPassengers[year] += passengers;
+                                }
+                            }
+                            console.log('✅ Loaded yearly route data for detailed tooltips');
+                        }
+                    }
+                } catch (error) {
+                    console.log('⚠️ Yearly route data not available, using totals only');
+                }
+                
+                // Store route data globally for generateRouteData to access
+                window.t100RouteData = routeData;
+                
+                // Convert to array and sort by passenger volume
+                const allRoutes = Array.from(routeData.values())
+                    .sort((a, b) => b.passengers - a.passengers);
+                
+                // Select top routes (already limited to top 200 in the optimized file)
+                let topRoutes = allRoutes;
+                
+                // Ensure San Juan (SJU) routes are included if not already
+                const sjuRoutes = allRoutes.filter(r => 
+                    (r.from === 'SJU' || r.to === 'SJU') && 
+                    !topRoutes.find(tr => (tr.from === r.from && tr.to === r.to) || (tr.from === r.to && tr.to === r.from))
+                ).slice(0, 10);
+                topRoutes = [...topRoutes, ...sjuRoutes];
+                
+                // Classify routes by actual fare cost (calculated from airport fare data)
+                routes = topRoutes.map(route => {
+                    // Find origin and destination airports to get fare data
+                    const originAirport = airports.find(a => a.code === route.from);
+                    const destAirport = airports.find(a => a.code === route.to);
+                    
+                    // Calculate average fare for this route
+                    let avgFare = 300; // Default fallback
+                    if (originAirport && destAirport) {
+                        const originFare = originAirport.adjFare || originAirport.avgFare || 300;
+                        const destFare = destAirport.adjFare || destAirport.avgFare || 300;
+                        avgFare = (originFare + destFare) / 2;
+                    } else if (originAirport) {
+                        avgFare = originAirport.adjFare || originAirport.avgFare || 300;
+                    } else if (destAirport) {
+                        avgFare = destAirport.adjFare || destAirport.avgFare || 300;
+                    }
+                    
+                    // Classify by fare level (based on actual fare prices)
+                    let fareLevel = 'Low';
+                    if (avgFare > 400) fareLevel = 'High';
+                    else if (avgFare > 250) fareLevel = 'Medium';
+                    
+                    return {
+                        from: route.from,
+                        to: route.to,
+                        passengers: Math.round(route.passengers / 32), // Convert from total to average per year
+                        totalPassengers: route.passengers, // Keep original total for thickness calculation
+                        fareLevel: fareLevel,
+                        avgFare: Math.round(avgFare)
+                    };
+                });
+                
+                loadingProgress.updateProgress(70, `Loaded ${routes.length} flight routes`);
+                console.log(`✅ Loaded ${routes.length} real flight routes with yearly passenger data from T-100`);
+                console.log('Top 5 routes:', routes.slice(0, 5).map(r => `${r.from}-${r.to}: ${r.passengers.toLocaleString()}`));
+                return routes;
+                
+            } catch (error) {
+                console.error('❌ Error loading T-100 route data:', error);
+                return loadFallbackRoutes();
+            }
+        }
+        
+        // Fallback routes if T-100 data unavailable
+        function loadFallbackRoutes() {
+            routes = [
+                { from: 'ATL', to: 'LAX', passengers: 12500, fareLevel: 'Medium' },
+                { from: 'JFK', to: 'ORD', passengers: 8500, fareLevel: 'Low' },
+                { from: 'LAX', to: 'SFO', passengers: 11200, fareLevel: 'Low' },
+                { from: 'DFW', to: 'IAH', passengers: 9500, fareLevel: 'Low' },
+                { from: 'SEA', to: 'SFO', passengers: 6200, fareLevel: 'Low' },
+                { from: 'JFK', to: 'LAX', passengers: 14200, fareLevel: 'Medium' },
+                { from: 'ORD', to: 'DEN', passengers: 6800, fareLevel: 'Medium' },
+                { from: 'BOS', to: 'DCA', passengers: 5800, fareLevel: 'Low' }
+            ];
+            console.log('📊 Using fallback routes:', routes.length);
+            return routes;
+        }
+
+        // Function to get airport coordinates by name or code
+        function getAirportCoords(nameOrCode) {
+            // Airport code mapping
+            const airportCodes = {
+                'ATL': { name: 'Atlanta', lat: 33.6407, lng: -84.4277 },
+                'LAX': { name: 'Los Angeles (LAX)', lat: 34.0522, lng: -118.2437 },
+                'ORD': { name: 'Chicago (ORD/MDW)', lat: 41.8781, lng: -87.6298 },
+                'JFK': { name: 'New York (JFK/LGA/EWR)', lat: 40.7128, lng: -74.006 },
+                'DFW': { name: 'Dallas (DFW/DAL)', lat: 32.7767, lng: -96.7970 },
+                'IAH': { name: 'Houston (IAH/HOU)', lat: 29.7604, lng: -95.3698 },
+                'SFO': { name: 'San Francisco (SFO)', lat: 37.7749, lng: -122.4194 },
+                'SEA': { name: 'Seattle (SEA)', lat: 47.6062, lng: -122.3321 },
+                'DEN': { name: 'Denver (DEN)', lat: 39.7392, lng: -104.9903 },
+                'PHX': { name: 'Phoenix (PHX)', lat: 33.4484, lng: -112.0740 },
+                'BOS': { name: 'Boston (BOS)', lat: 42.3601, lng: -71.0589 },
+                'CLT': { name: 'Charlotte (CLT)', lat: 35.2271, lng: -80.8431 },
+                'IAD': { name: 'Washington (DCA/BWI/IAD)', lat: 38.9072, lng: -77.0369 },
+                'MIA': { name: 'Miami', lat: 25.7959, lng: -80.2870 },
+                'LAS': { name: 'Las Vegas', lat: 36.0840, lng: -115.1537 }
+            };
+            
+            // Try direct code lookup first
+            if (airportCodes[nameOrCode]) {
+                return [airportCodes[nameOrCode].lat, airportCodes[nameOrCode].lng];
+            }
+            
+            // Try finding by name in the airports array
+            const airport = airports.find(a => 
+                a.name === nameOrCode || 
+                a.name.includes(nameOrCode.split(' ')[0]) ||
+                nameOrCode.includes(a.name.split(' ')[0])
+            );
+            
+            return airport ? [airport.lat, airport.lng] : null;
+        }
+        
+        // Function to create curved arc between two points
+        function createArc(startCoords, endCoords, arcHeight = 0.3) {
+            const start = L.latLng(startCoords);
+            const end = L.latLng(endCoords);
+            
+            // Calculate the midpoint
+            const midLat = (start.lat + end.lat) / 2;
+            const midLng = (start.lng + end.lng) / 2;
+            
+            // Calculate distance for arc height
+            const distance = start.distanceTo(end);
+            const heightOffset = distance * arcHeight / 111320; // Convert to degrees
+            
+            // Create arc points
+            const arcPoints = [];
+            const segments = 20;
+            
+            for (let i = 0; i <= segments; i++) {
+                const t = i / segments;
+                const lat = start.lat + (end.lat - start.lat) * t;
+                const lng = start.lng + (end.lng - start.lng) * t;
+                
+                // Add curved height (parabolic arc)
+                const arcOffset = heightOffset * Math.sin(Math.PI * t);
+                arcPoints.push([lat + arcOffset, lng]);
+            }
+            
+            return arcPoints;
+        }
+
+        // Create arrow icon above airport with height based on passenger volume
+        function createArrowIcon(airport, maxPassengers) {
+            const minArrowHeight = 10;
+            const maxArrowHeight = 80;
+            const passengers = airport.realPassengers || airport.passengers;
+            const arrowHeight = minArrowHeight + ((passengers / maxPassengers) * (maxArrowHeight - minArrowHeight));
+            
+            // Use gradient colors matching loading bar
+            const gradientId = `gradient-${airport.name.replace(/[^a-zA-Z0-9]/g, '')}`;
+            
+            // Format passenger count
+            const passText = passengers >= 1000000 ? (passengers / 1000000).toFixed(1) + 'M' : (passengers / 1000).toFixed(0) + 'K';
+            
+            // Show average fare if available
+            const fareText = airport.avgFare ? `$${Math.round(airport.avgFare)}` : '';
+            
+            const arrowSvg = `
+                <div style="display: flex; flex-direction: column; align-items: center; position: relative;">
+                    <!-- Airplane icon at the top -->
+                    <div style="font-size: 16px; margin-bottom: -8px; z-index: 10; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));">
+                        <span style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">✈</span>
+                    </div>
+                    <svg width="16" height="${arrowHeight + 5}" style="margin-bottom: -5px;">
+                        <defs>
+                            <linearGradient id="${gradientId}" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+                                <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+                            </linearGradient>
+                            <filter id="shadow-${airport.name.replace(/[^a-zA-Z0-9]/g, '')}" x="-50%" y="-50%" width="200%" height="200%">
+                                <feGaussianBlur in="SourceAlpha" stdDeviation="1"/>
+                                <feOffset dx="0" dy="1" result="offsetblur"/>
+                                <feMerge>
+                                    <feMergeNode/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+                        <polygon points="8,5 14,${arrowHeight} 2,${arrowHeight}" 
+                                 fill="url(#${gradientId})" 
+                                 stroke="#764ba2" 
+                                 stroke-width="1.5"
+                                 opacity="0.85"
+                                 filter="url(#shadow-${airport.name.replace(/[^a-zA-Z0-9]/g, '')})"/>
+                    </svg>
+                    <div style="font-size: 9px; font-weight: bold; background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-shadow: none; white-space: nowrap;">
+                        ${passText}${fareText ? ' • ' + fareText : ''}
+                    </div>
+                </div>
+            `;
+            
+            return L.divIcon({
+                html: arrowSvg,
+                className: 'arrow-icon',
+                iconSize: [16, arrowHeight + 20],
+                iconAnchor: [8, arrowHeight + 5]
+            });
+        }
+        
+        // Initialize map and load routes
+        setTimeout(async () => {
+            loadingProgress.updateProgress(5, 'Starting data load...');
+            
+            // Load T-100 passenger data
+            const t100PassengerData = await loadT100PassengerData();
+            
+            // Load real airport fare data
+            const realAirportData = await loadRealAirportData();
+            
+            loadingProgress.updateProgress(55, 'Building airport markers...');
+            
+            // Build airports array from loaded CSV data
+            airports = [];
+            for (let [cityName, fareData] of realAirportData.entries()) {
+                const code = fareData.code;
+                const coordData = airportCoordinates[code];
+                
+                if (coordData) {
+                    // Use T-100 passenger data if available, otherwise fallback to fare data
+                    const t100Data = t100PassengerData.get(code);
+                    const totalPassengers = t100Data ? t100Data.totalPassengers : fareData.totalPassengers;
+                    
+                    // Get current fare price (inflation-adjusted)
+                    const currentFare = fareData.adjustedFares[fareData.adjustedFares.length - 1];
+                    
+                    // Determine segment based on FARE PRICE (not passenger volume)
+                    let segment = 'Budget';
+                    if (currentFare > 400) segment = 'Premium';      // Expensive airports (>$400)
+                    else if (currentFare > 250) segment = 'Standard'; // Medium-priced ($250-$400)
+                    // else Budget (< $250) - cheap airports
+                    
+                    // Calculate Competitiveness Index (0-100 scale)
+                    // Based on: passenger volume (40%), fare affordability (30%), growth trend (30%)
+                    const passengerScore = Math.min(40, (totalPassengers / 50000000) * 40); // Cap at 40pts, scale to 50M passengers
+                    
+                    // Lower fare = higher score (inverted: $100 fare = 30pts, $500 fare = 0pts)
+                    const fareScore = Math.max(0, Math.min(30, 30 - ((currentFare - 100) / 400) * 30));
+                    
+                    // Growth trend: calculate average growth over time
+                    const firstFare = fareData.adjustedFares[0];
+                    const fareGrowth = ((currentFare - firstFare) / firstFare) * 100;
+                    const growthScore = Math.max(0, Math.min(30, fareGrowth < 0 ? 30 : (30 - (fareGrowth / 100) * 30)));
+                    
+                    const competitivenessIndex = Math.min(100, Math.round(passengerScore + fareScore + growthScore));
+                    
+                    airports.push({
+                        name: `${cityName} (${code})`,
+                        lat: coordData.lat,
+                        lng: coordData.lng,
+                        passengers: totalPassengers,
+                        segment: segment,
+                        code: code,
+                        cityFullName: cityName,
+                        fareYears: fareData.fareYears,
+                        nominalFares: fareData.nominalFares,
+                        adjustedFares: fareData.adjustedFares,
+                        avgFare: fareData.nominalFares[fareData.nominalFares.length - 1],
+                        adjFare: fareData.adjustedFares[fareData.adjustedFares.length - 1],
+                        competitivenessIndex: competitivenessIndex,
+                        // Add T-100 passenger data if available
+                        passengerYears: t100Data ? t100Data.years.map(y => y.toString()) : [],
+                        passengerCounts: t100Data ? t100Data.passengers : [],
+                        realPassengers: totalPassengers
+                    });
+                } else {
+                    console.warn(`⚠️  No coordinates found for airport code: ${code} (${cityName})`);
+                }
+            }
+            
+            console.log(`✅ Built airports array with ${airports.length} airports from CSV data`);
+            console.log(`✅ Integrated T-100 data for ${Array.from(t100PassengerData.keys()).filter(code => airports.find(a => a.code === code)).length} airports`);
+            
+            // Find max passengers for arrow scaling (use real data)
+            const maxPassengers = Math.max(...airports.map(a => a.realPassengers || a.passengers));
+            
+            // Add airport markers with arrows
+            airports.forEach(airport => {
+                const passengers = airport.realPassengers || airport.passengers;
+                const arrowHeight = 10 + ((passengers / maxPassengers) * 70); // Same calculation as in createArrowIcon
+                
+                // Segment-based colors (matching Route Fare Level colors)
+                const color = airport.segment === 'Premium' ? '#FF4444' :    // High fare (red)
+                             airport.segment === 'Standard' ? '#FFB366' :   // Medium fare (orange)
+                             '#44AA44';                                      // Low fare (green)
+                
+                // Create arrow marker above the airport
+                const arrowIcon = createArrowIcon(airport, maxPassengers);
+                const arrowMarker = L.marker([airport.lat, airport.lng], {
+                    icon: arrowIcon,
+                    zIndexOffset: 1000
+                }).addTo(map);
+                
+                // Calculate offset to position circle between arrow top and plane icon (about 10-15px above ground)
+                const circleOffsetMeters = (arrowHeight * 0.15) * 1000; // Convert to meters for lat offset
+                const circleLatOffset = circleOffsetMeters / 111320; // Convert meters to degrees latitude
+                
+                // Create circle marker for the airport - positioned between arrow top and plane
+                // Adjust radius calculation for T-100 data (larger passenger numbers)
+                const airportPassengers = airport.realPassengers || airport.passengers;
+                const radius = Math.min(Math.max(Math.sqrt(airportPassengers / 300000), 4), 30); // Min 4px, Max 30px
+                const marker = L.circleMarker([airport.lat + circleLatOffset, airport.lng], {
+                    color: 'transparent',
+                    fillColor: color,
+                    fillOpacity: 0.8,
+                    radius: radius,
+                    weight: 0
+                }).addTo(map);
+                
+                // Add hover events to both arrow and circle
+                const showTooltip = function() {
+                    const displayName = airport.cityFullName || airport.name;
+                    const displayPassengers = airport.realPassengers || airport.passengers;
+                    
+                    // Create tooltip with fare data
+                    const tooltip = createChartTooltip(displayName, displayPassengers, airport.segment, airport);
+                    
+                    // Use custom offset that prevents viewport cutoff
+                    marker.bindTooltip(tooltip, {
+                        sticky: true, 
+                        maxWidth: 560,
+                        direction: 'auto',
+                        offset: [20, 0],
+                        opacity: 1
+                    }).openTooltip();
+                    setTimeout(renderPendingChart, 150);
+                };
+                
+                const hideTooltip = function() {
+                    marker.closeTooltip();
+                    marker.unbindTooltip();
+                };
+                
+                marker.on('mouseover', showTooltip);
+                marker.on('mouseout', hideTooltip);
+                arrowMarker.on('mouseover', showTooltip);
+                arrowMarker.on('mouseout', hideTooltip);
+            });
+
+            loadingProgress.updateProgress(75, 'Airports loaded! Loading flight routes...');
+            
+            // Load flight routes in background after airports are visible
+            await loadFlightRoutes();
+            
+            loadingProgress.updateProgress(85, 'Drawing flight routes...');
+
+            // Add flight routes with curved arcs
+            routes.forEach(route => {
+                const fromCoords = getAirportCoords(route.from);
+                const toCoords = getAirportCoords(route.to);
+                
+                if (fromCoords && toCoords) {
+                    // Create curved arc path
+                    const arcPoints = createArc(fromCoords, toCoords, 0.2);
+                    
+                    // Route color based on fare level
+                    const routeColor = route.fareLevel === 'High' ? '#FF4444' : 
+                                     route.fareLevel === 'Medium' ? '#FFB366' : '#44AA44';
+                    
+                    // Calculate weight based on TOTAL passenger volume (not averaged)
+                    // Use EXTREME scaling for maximum visual contrast
+                    const totalPassengers = route.totalPassengers || (route.passengers * 32); // Use total count
+                    
+                    // Sort all routes by passenger to get min/max for relative scaling
+                    const allPassengers = routes.map(r => r.totalPassengers || (r.passengers * 32));
+                    const minPass = Math.min(...allPassengers);
+                    const maxPass = Math.max(...allPassengers);
+                    
+                    // Normalize between 0 and 1, then apply power curve and scale to 1-20px
+                    const normalized = (totalPassengers - minPass) / (maxPass - minPass);
+                    const baseWeight = 1 + (Math.pow(normalized, 0.5) * 19); // 1px to 20px range
+                    const hoverWeight = baseWeight * 1.5;
+                    
+                    // Debug logging for first 3 routes
+                    if (routes.indexOf(route) < 3) {
+                        console.log(`Route ${route.from}-${route.to}: ${totalPassengers.toLocaleString()} passengers, weight: ${baseWeight.toFixed(1)}px`);
+                    }
+                    
+                    // Create the curved flight path
+                    const flightPath = L.polyline(arcPoints, {
+                        color: routeColor,
+                        weight: baseWeight,
+                        opacity: 0.35,
+                        smoothFactor: 1.0
+                    });
+                    
+                    // Generate route data for chart
+                    const routeData = generateRouteData(route.from, route.to, route.passengers);
+                    const routeName = `${route.from} → ${route.to}`;
+                    
+                    // Add hover events for Chart.js tooltip
+                    flightPath.on('mouseover', function(e) {
+                        this.setStyle({ weight: hoverWeight, opacity: 1.0 });
+                        createRouteChartTooltip(e.latlng, routeData, routeName);
+                    });
+                    
+                    flightPath.on('mouseout', function() {
+                        this.setStyle({ weight: baseWeight, opacity: 0.35 });
+                        if (window.routeTooltipDiv) {
+                            document.body.removeChild(window.routeTooltipDiv);
+                            window.routeTooltipDiv = null;
+                        }
+                    });
+                    
+                    flightPath.on('mousemove', function(e) {
+                        if (window.routeTooltipDiv) {
+                            const point = map.latLngToContainerPoint(e.latlng);
+                            window.routeTooltipDiv.style.left = (point.x + 20) + 'px';
+                            window.routeTooltipDiv.style.top = (point.y - 150) + 'px';
+                        }
+                    });
+                    
+                    flightPath.addTo(map);
+                }
+            });
+            
+            loadingProgress.updateProgress(100, 'Map ready!');
+            console.log('✅ Clean interactive map loaded with', airports.length, 'airports and', routes.length, 'curved flight routes');
+            
+            // Complete loading
+            loadingProgress.complete();
+        }, 1000);
+
+        // Document observer for chart rendering
+        document.addEventListener('DOMContentLoaded', function() {
+            const observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(mutation) {
+                    if (mutation.type === 'childList' && window.pendingChartData) {
+                        setTimeout(renderPendingChart, 100);
+                    }
+                });
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        });
+    </script>
+</body>
+</html>
